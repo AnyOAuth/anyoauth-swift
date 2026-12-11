@@ -44,6 +44,12 @@ for (const loopback of ['http://localhost:8787', 'http://127.0.0.1:8787', 'http:
 const expiry = Math.floor(Date.now() / 1000) + 600;
 const callback = {redirectUri, state, expiresAt: expiry, callbackUrl: redirectUri + '?state=' + encodeURIComponent(state) + '&code=a%2Bb%252F'};
 assert.deepEqual(ok('validateCallback', callback), {state, code: 'a+b%2F'});
+const attempt = ok('createLoginAttempt');
+assert.equal(attempt.codeChallenge, createHash('sha256').update(attempt.codeVerifier).digest('base64url'));
+assert.equal(attempt.expiresAt-attempt.createdAt,600);
+assert.equal(ok('createLoginURL',auth,{clientId:'id +&%/ü'}),url.toString());
+assert.deepEqual(ok('validateLoginCallback',callback),{state,code:'a+b%2F'});
+bad('validateLoginCallback',{...callback,state:'wrong'});
 assert.deepEqual(ok('validateCallback', {...callback, callbackUrl: redirectUri + '?state=' + encodeURIComponent(state) + '&error=access_denied'}), {state, error:'access_denied'});
 assert.equal(bad('validateCallback', {...callback, state: 'wrong'}).code, 'state_mismatch');
 assert.equal(bad('validateCallback', {...callback, expiresAt: 1}).code, 'transaction_expired');
@@ -56,6 +62,6 @@ for (const action of ['exchangeCode', 'profile', 'revoke', 'providers']) assert.
 const malformed = spawnSync(command[0], command.slice(1), {input:'[]', encoding:'utf8'});
 assert.equal(malformed.status, 0, malformed.stderr); assert.equal(JSON.parse(malformed.stdout).ok, false);
 console.log('Passed ' + count + ' local protocol cases plus malformed-input check');
-const expected = ['authorizationUrl','createTransaction','pkceChallenge','validateCallback'];
+const expected = ['authorizationUrl','createTransaction','pkceChallenge','validateCallback','createLoginAttempt','createLoginURL','validateLoginCallback'].sort();
 assert.deepEqual([...exercised].sort(),expected,'100% public helper execution');
 if (process.env.SDK_COVERAGE_REPORT) writeFileSync(process.env.SDK_COVERAGE_REPORT,JSON.stringify({kind:'method-execution',expected,exercised:[...exercised].sort(),percent:100,cases:count+1})+'\n');
